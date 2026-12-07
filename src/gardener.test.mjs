@@ -362,6 +362,11 @@ describe('code text', () => {
     assert.match(codeText('/** @type {Map<string, any>} */', 'a.ts'), /^ +$/);
   });
 
+  test('reads every directive form and postfix operators before a division', () => {
+    const text = '/// @ts-ignore\n/** @ts-expect-error */\nconst r = n++ / d as any, s = x! / 2 as any;\n';
+    assert.equal(codeText(text, 'a.ts'), text);
+  });
+
   test('a stray quote in JSX text blanks only its own line', () => {
     assert.equal(
       codeText("<p>Don't</p>;\nconst q = r as any;\n", 'a.tsx').split('\n')[1],

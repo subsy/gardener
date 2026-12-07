@@ -16,7 +16,12 @@
 /** Paths this blanks: JavaScript and TypeScript, with or without JSX. */
 export const JS_FAMILY = /\.[cm]?[jt]sx?$/;
 
-const DIRECTIVE = /^\s*@ts-(?:ignore|expect-error|nocheck)\b/;
+// The directive forms TypeScript reads: `//` or `///` before a line comment's directive, and
+// any run of `/`, `*` and spaces before a block comment's, as in `/** @ts-ignore */`.
+const LINE_DIRECTIVE = /^\/?\s*@ts-(?:ignore|expect-error|nocheck)\b/;
+const BLOCK_DIRECTIVE = /^[\s*/]*@ts-(?:ignore|expect-error|nocheck)\b/;
+// A character that ends an operand: a postfix `++`, `--` or `!` after it leaves a `/` dividing.
+const OPERAND_END = /[\w$)\]]/;
 // After one of these, a `/` starts a regex. `<` is left out so `</div>` reads as division.
 const BEFORE_REGEX = new Set('(,=:[!&|?{};+-*%>~^'.split(''));
 const KEYWORDS_BEFORE_REGEX = new Set([
@@ -121,12 +126,12 @@ export function codeText(text, path) {
     if (c === '/' && next === '/') {
       const end = text.indexOf('\n', i);
       const stop = end === -1 ? n : end;
-      if (!DIRECTIVE.test(text.slice(i + 2, stop))) blank(i, stop);
+      if (!LINE_DIRECTIVE.test(text.slice(i + 2, stop))) blank(i, stop);
       i = stop;
     } else if (c === '/' && next === '*') {
       const end = text.indexOf('*/', i + 2);
       const stop = end === -1 ? n : end + 2;
-      if (!DIRECTIVE.test(text.slice(i + 2, stop))) blankBlock(i, stop);
+      if (!BLOCK_DIRECTIVE.test(text.slice(i + 2, stop))) blankBlock(i, stop);
       i = stop;
     } else if (c === '#' && next === '!' && i === 0) {
       const end = text.indexOf('\n');
@@ -163,6 +168,13 @@ export function codeText(text, path) {
       prev = '/';
       prevWord = '';
       gap = false;
+    } else if (
+      OPERAND_END.test(prev) &&
+      !gap &&
+      (((c === '+' || c === '-') && next === c) || (c === '!' && next !== '='))
+    ) {
+      // A postfix operator (`i++`, `x!`) keeps the operand as `prev`, so a `/` after it divides.
+      i += c === '!' ? 1 : 2;
     } else if (c === '}' && templates.length > 0 && templates.at(-1) === depth - 1) {
       templates.pop();
       depth -= 1;
