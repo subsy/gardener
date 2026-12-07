@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 
+import { codeText } from './code-text.mjs';
 import { looksGenerated, resolveConfig } from './config.mjs';
 import { DAY, parseBlamePorcelain, rewrittenRanges } from './git.mjs';
 import { weekLabel, weekStart } from './history.mjs';
@@ -86,7 +87,10 @@ describe('snapshot', () => {
       'src/big.ts',
       `${lines(900)}const x = y as any;\n// oxlint-disable-next-line\n`,
     );
-    r.write('src/small.ts', 'export const a = b as unknown as C;\n');
+    r.write(
+      'src/small.ts',
+      "export const a = b as unknown as C;\n// read as any reader would\nconst m = 'as any';\n",
+    );
     r.write(
       'src/thing.spec.ts',
       "vi.mock('./x');\nit('a', () => { expect(f).toHaveBeenCalledWith(1); });\ntest.each([1])('b', () => {});\n",
@@ -101,7 +105,7 @@ describe('snapshot', () => {
     const s = snapshot(r.root, sha, config());
 
     assert.deepEqual(s.files, { source: 2, test: 1, generatedSkipped: 1 });
-    assert.equal(s.lines.source, 903);
+    assert.equal(s.lines.source, 905);
     assert.equal(s.largeFiles.count, 1);
     assert.deepEqual(s.largeFiles.top, [{ path: 'src/big.ts', lines: 902 }]);
     assert.equal(s.typeEscapes.source['as any'], 1);
@@ -315,6 +319,64 @@ describe('snapshot', () => {
     assert.deepEqual(sqlFunctions('drop function old_thing;'), [
       { name: 'old_thing', signature: null, dropped: true },
     ]);
+  });
+});
+
+describe('code text', () => {
+  test('blanks comments and literal contents, keeping line numbers', () => {
+    const text = [
+      'const x = y as any; // not as any here',
+      "const s = 'cast as any', t = \"x: any\";",
+      'const re = /: any/g, d = a / b as any;',
+      'return /as any/.test(x);',
+      '/* as any, over',
+      '   two lines */ f();',
+      '',
+    ].join('\n');
+    const code = codeText(text, 'src/a.ts');
+    assert.equal(code.length, text.length);
+    assert.deepEqual(
+      code.split('\n').map((l) => l.trimEnd()),
+      [
+        'const x = y as any;',
+        "const s = '           ', t = \"      \";",
+        'const re = /     /g, d = a / b as any;',
+        'return /      /.test(x);',
+        '',
+        '                f();',
+        '',
+      ],
+    );
+  });
+
+  test('keeps TypeScript directives, template code and JavaScript JSDoc types', () => {
+    assert.equal(
+      codeText('// @ts-expect-error: reason\n/* @ts-ignore */ f();\n// see @ts-nocheck\n', 'a.ts'),
+      '// @ts-expect-error: reason\n/* @ts-ignore */ f();\n                  \n',
+    );
+    assert.equal(
+      codeText('`as any ${`in ${w as any}`} as any`', 'a.ts'),
+      '`       ${`   ${w as any}`}       `',
+    );
+    assert.match(codeText('/** @type {Map<string, any>} any prose */', 'a.mjs'), /^ +Map<string, any> +$/);
+    assert.match(codeText('/** @type {Map<string, any>} */', 'a.ts'), /^ +$/);
+  });
+
+  test('reads every directive form and postfix operators before a division', () => {
+    const text = '/// @ts-ignore\n/** @ts-expect-error */\nconst r = n++ / d as any, s = x! / 2 as any;\n';
+    assert.equal(codeText(text, 'a.ts'), text);
+  });
+
+  test('a stray quote in JSX text blanks only its own line', () => {
+    assert.equal(
+      codeText("<p>Don't</p>;\nconst q = r as any;\n", 'a.tsx').split('\n')[1],
+      'const q = r as any;',
+    );
+  });
+
+  test('leaves other languages alone', () => {
+    const text = 'x = 1  # type: ignore\n';
+    assert.equal(codeText(text, 'a.py'), text);
   });
 });
 
