@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1](https://github.com/subsy/gardener/compare/v0.4.0...v0.4.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* count type escapes in code only, not in comments or string, template and regex literals ([164578c](https://github.com/subsy/gardener/commit/164578c14fb9d7d8b2bd14910a113f2ba9014a26))
+* count type escapes in code only, not in comments or string, template and regex literals ([2551fb5](https://github.com/subsy/gardener/commit/2551fb5a674b80319924567da2627bc4e56486e0))
+* keep /// and /** directive forms, and read a slash after a postfix operator as division ([687ddaa](https://github.com/subsy/gardener/commit/687ddaa1fd3c04427579760dba3cd89997427ac3))
+
 ## [0.4.0](https://github.com/subsy/gardener/compare/v0.3.0...v0.4.0) (2026-11-27)
 
 
