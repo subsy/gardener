@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 
-import { codeText } from './code-text.mjs';
+import { codeText, directiveMatchers } from './code-text.mjs';
 import { looksGenerated, resolveConfig } from './config.mjs';
 import { DAY, parseBlamePorcelain, rewrittenRanges } from './git.mjs';
 import { weekLabel, weekStart } from './history.mjs';
@@ -349,10 +349,27 @@ describe('code text', () => {
     );
   });
 
-  test('keeps TypeScript directives, template code and JavaScript JSDoc types', () => {
+  test('keeps the directive word of TypeScript and lint directives, template code and JavaScript JSDoc types', () => {
     assert.equal(
       codeText('// @ts-expect-error: reason\n/* @ts-ignore */ f();\n// see @ts-nocheck\n', 'a.ts'),
-      '// @ts-expect-error: reason\n/* @ts-ignore */ f();\n                  \n',
+      '// @ts-expect-error        \n/* @ts-ignore    f();\n                  \n',
+    );
+    assert.equal(
+      codeText(
+        'f(); // oxlint-disable-line no-explicit-any -- x as any\n{/* eslint-disable-next-line */}\n// no eslint-disable here\nconst m = "// biome-ignore";\n',
+        'a.tsx',
+      ),
+      [
+        `f(); // oxlint-disable-line${' '.repeat(' no-explicit-any -- x as any'.length)}`,
+        '{/* eslint-disable-next-line   }',
+        ' '.repeat('// no eslint-disable here'.length),
+        `const m = "${' '.repeat('// biome-ignore'.length)}";`,
+        '',
+      ].join('\n'),
+    );
+    assert.equal(
+      codeText('// istanbul ignore next -- why\n', 'a.ts', directiveMatchers(['istanbul ignore'])),
+      `// istanbul ignore${' '.repeat(' next -- why'.length)}\n`,
     );
     assert.equal(
       codeText('`as any ${`in ${w as any}`} as any`', 'a.ts'),
@@ -364,7 +381,7 @@ describe('code text', () => {
 
   test('reads every directive form and postfix operators before a division', () => {
     const text = '/// @ts-ignore\n/** @ts-expect-error */\nconst r = n++ / d as any, s = x! / 2 as any;\n';
-    assert.equal(codeText(text, 'a.ts'), text);
+    assert.equal(codeText(text, 'a.ts'), text.replace('error */', 'error   '));
   });
 
   test('a stray quote in JSX text blanks only its own line', () => {

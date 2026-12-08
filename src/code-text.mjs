@@ -2,8 +2,10 @@
  * ABOUTME: The code of a JavaScript or TypeScript file with everything else blanked, so the
  * type-escape patterns count code and not prose: comments and the insides of string, template
  * and regex literals become spaces, and newlines stay, so offsets and line numbers don't move.
- * A comment that is a TypeScript directive (`@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`
- * as its first word) stays, since there the comment is the escape. In JavaScript files, the
+ * A comment whose first word is a directive keeps that word, since there the comment is the
+ * escape: a TypeScript directive (`@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`) or a lint
+ * suppression (by default `eslint-disable...`, `oxlint-disable...`, `biome-ignore...`). The reason after
+ * it is prose and is blanked like any other comment. In JavaScript files, the
  * `{...}` type of a JSDoc tag (`@type`, `@param`, `@returns`, ...) stays too: there JSDoc is
  * the type annotation. Code inside a template's `${}` stays code. Files of other languages come
  * back unchanged.
@@ -16,10 +18,28 @@
 /** Paths this blanks: JavaScript and TypeScript, with or without JSX. */
 export const JS_FAMILY = /\.[cm]?[jt]sx?$/;
 
-// The directive forms TypeScript reads: `//` or `///` before a line comment's directive, and
-// any run of `/`, `*` and spaces before a block comment's, as in `/** @ts-ignore */`.
-const LINE_DIRECTIVE = /^\/?\s*@ts-(?:ignore|expect-error|nocheck)\b/;
-const BLOCK_DIRECTIVE = /^[\s*/]*@ts-(?:ignore|expect-error|nocheck)\b/;
+/** The lint suppressions kept when the caller names none: gardener's default patterns. */
+export const LINT_DIRECTIVES = ['eslint-disable', 'oxlint-disable', 'biome-ignore'];
+
+/**
+ * Matchers for a comment that opens with a directive: a TypeScript one, or one of `lint` (regex
+ * sources) with any suffix it takes (`-next-line`, `-all`, ...). The line form allows `//` or
+ * `///` before it, the block form any run of `/`, `*` and spaces, as in `/** @ts-ignore *\/`.
+ * Each match ends at the directive word.
+ *
+ * @param {string[]} lint
+ */
+export function directiveMatchers(lint) {
+  const word = [String.raw`@ts-(?:ignore|expect-error|nocheck)\b`, ...lint.map((l) => `(?:${l})[\\w-]*`)];
+  const directive = `(?:${word.join('|')})`;
+  return {
+    line: new RegExp(String.raw`^\/?\s*${directive}`),
+    block: new RegExp(String.raw`^[\s*/]*${directive}`),
+  };
+}
+
+const DEFAULT_DIRECTIVES = directiveMatchers(LINT_DIRECTIVES);
+
 // A character that ends an operand: a postfix `++`, `--` or `!` after it leaves a `/` dividing.
 const OPERAND_END = /[\w$)\]]/;
 // After one of these, a `/` starts a regex. `<` is left out so `</div>` reads as division.
@@ -51,8 +71,9 @@ const JSDOC_TYPE_TAG = /@(?:type|param|arg|argument|returns?|typedef|template|pr
  *
  * @param {string} text
  * @param {string} path
+ * @param {{ line: RegExp, block: RegExp }} [directives] from `directiveMatchers`
  */
-export function codeText(text, path) {
+export function codeText(text, path, directives = DEFAULT_DIRECTIVES) {
   if (!JS_FAMILY.test(path)) return text;
   const jsdocTypes = !TS_FILE.test(path);
   const out = text.split('');
@@ -126,12 +147,16 @@ export function codeText(text, path) {
     if (c === '/' && next === '/') {
       const end = text.indexOf('\n', i);
       const stop = end === -1 ? n : end;
-      if (!LINE_DIRECTIVE.test(text.slice(i + 2, stop))) blank(i, stop);
+      const directive = directives.line.exec(text.slice(i + 2, stop));
+      if (directive) blank(i + 2 + directive[0].length, stop);
+      else blank(i, stop);
       i = stop;
     } else if (c === '/' && next === '*') {
       const end = text.indexOf('*/', i + 2);
       const stop = end === -1 ? n : end + 2;
-      if (!BLOCK_DIRECTIVE.test(text.slice(i + 2, stop))) blankBlock(i, stop);
+      const directive = directives.block.exec(text.slice(i + 2, stop));
+      if (directive) blank(i + 2 + directive[0].length, stop);
+      else blankBlock(i, stop);
       i = stop;
     } else if (c === '#' && next === '!' && i === 0) {
       const end = text.indexOf('\n');

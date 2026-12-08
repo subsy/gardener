@@ -19,7 +19,7 @@ const CHECK_TOOLS = String.raw`vitest|jest|mocha|playwright|cypress|tsc\b|typech
 const VERIFY_COMMANDS = String.raw`^(?:\w+=\S*\s+)*(?:${RUNNER}(?:test\b|test:|check\b|${CHECK_TOOLS})|(?:${CHECK_TOOLS}))`;
 
 // Bump when a code change alters what a cached snapshot or rework result contains.
-const SNAPSHOT_VERSION = 8;
+const SNAPSHOT_VERSION = 9;
 const REWORK_VERSION = 2;
 
 export const DEFAULTS = {

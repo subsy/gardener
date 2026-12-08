@@ -4,7 +4,7 @@
  * lint rules, and (when configured) SQL function size and redefinitions. Reads blobs
  * straight from git, so the same commit always yields the same numbers.
  */
-import { codeText } from './code-text.mjs';
+import { codeText, directiveMatchers } from './code-text.mjs';
 import { anyGlob, classifiers, looksGenerated } from './config.mjs';
 import {
   commitTime,
@@ -101,6 +101,7 @@ export function snapshot(cwd, rev, config) {
 
   const escapes = compile(config.patterns.typeEscapes);
   const suppressions = compile(config.patterns.suppressions);
+  const directives = directiveMatchers(Object.values(config.patterns.suppressions));
   const testRes = {
     cases: new RegExp(config.patterns.testCases, 'gm'),
     mockModules: new RegExp(config.patterns.mockModules, 'gm'),
@@ -165,11 +166,11 @@ export function snapshot(cwd, rev, config) {
     const kind = is.isTest(blob.path) ? 'test' : 'source';
     state.files[kind] += 1;
     state.lines[kind] += lines;
-    const code = codeText(text, blob.path);
+    const code = codeText(text, blob.path, directives);
     for (const [name, re] of escapes)
       state.typeEscapes[kind][name] += countMatches(code, re);
     for (const [name, re] of suppressions)
-      state.suppressions[kind][name] += countMatches(text, re);
+      state.suppressions[kind][name] += countMatches(code, re);
     for (const weed of weeds) {
       if (!weed.applies(blob.path)) continue;
       const n = countMatches(text, weed.re);
