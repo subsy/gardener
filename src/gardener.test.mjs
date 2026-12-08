@@ -358,6 +358,7 @@ describe('code text', () => {
       codeText(
         'f(); // oxlint-disable-line no-explicit-any -- x as any\n{/* eslint-disable-next-line */}\n// no eslint-disable here\nconst m = "// biome-ignore";\n',
         'a.tsx',
+        directiveMatchers(['eslint-disable', 'oxlint-disable', 'biome-ignore']),
       ),
       [
         `f(); // oxlint-disable-line${' '.repeat(' no-explicit-any -- x as any'.length)}`,
@@ -367,6 +368,11 @@ describe('code text', () => {
         '',
       ].join('\n'),
     );
+    // Without lint directives, a lint comment between `as` and `any` blanks like prose.
+    assert.match(codeText('const x = y as /* eslint-disable no-explicit-any */ any;', 'a.ts'), /as +any/);
+    // Overlapping patterns keep the longest match, in either order.
+    for (const lint of [['eslint-disable', String.raw`eslint-disable\s+no-console`], [String.raw`eslint-disable\s+no-console`, 'eslint-disable']])
+      assert.equal(codeText('/* eslint-disable no-console */', 'a.ts', directiveMatchers(lint)), '/* eslint-disable no-console   ');
     assert.equal(
       codeText('// istanbul ignore next -- why\n', 'a.ts', directiveMatchers(['istanbul ignore'])),
       `// istanbul ignore${' '.repeat(' next -- why'.length)}\n`,
