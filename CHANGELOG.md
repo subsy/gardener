@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.2](https://github.com/subsy/gardener/compare/v0.4.1...v0.4.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* count lint suppressions only in comments that open with one ([849b217](https://github.com/subsy/gardener/commit/849b217fd505a666d9bd91d81c6953ea6e9a9cf7))
+* count lint suppressions only in comments that open with one, and drop directive reasons from the code view ([70f5993](https://github.com/subsy/gardener/commit/70f5993d95baa8e2197f59f84d1c55ad04453b3e))
+* keep lint directives out of the type-escape view, and keep the longest of overlapping suppression patterns ([3e82756](https://github.com/subsy/gardener/commit/3e82756bb8828a3ac045a741796f348cc085125c))
+
 ## [0.4.1](https://github.com/subsy/gardener/compare/v0.4.0...v0.4.1) (2026-12-07)
 
 
